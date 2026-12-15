@@ -5,7 +5,7 @@ import * as schema from "./schema.js";
 
 export const pool = new Pool({
   connectionString: env.DATABASE_URL,
-  connectionTimeoutMillis: 3000,
+  connectionTimeoutMillis: 15000,
 });
 
 export const db = drizzle(pool, { schema });
