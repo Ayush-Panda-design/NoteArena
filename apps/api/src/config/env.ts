@@ -3,6 +3,15 @@ import { z } from "zod";
 
 config({ path: "../../.env" });
 
+function normalizeUrl(val: string | undefined, fallback: string): string {
+  const trimmed = val?.trim();
+  if (!trimmed) return fallback;
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    return trimmed;
+  }
+  return `https://${trimmed}`;
+}
+
 const vercelOrigin = process.env.VERCEL_URL
   ? `https://${process.env.VERCEL_URL}`
   : undefined;
@@ -19,13 +28,16 @@ const EnvSchema = z.object({
   API_PORT: z.coerce.number().int().positive().default(4000),
   API_PUBLIC_URL: z
     .string()
-    .url()
-    .default(vercelOrigin ?? "http://localhost:4000"),
+    .optional()
+    .transform((v) => normalizeUrl(v, vercelOrigin ?? "http://localhost:4000")),
   WEB_ORIGIN: z
     .string()
-    .url()
-    .default(vercelOrigin ?? "http://localhost:3000"),
-  INGEST_URL: z.string().url().default("http://localhost:8000"),
+    .optional()
+    .transform((v) => normalizeUrl(v, vercelOrigin ?? "http://localhost:3000")),
+  INGEST_URL: z
+    .string()
+    .optional()
+    .transform((v) => normalizeUrl(v, "http://localhost:8000")),
   INGEST_CALLBACK_SECRET: z.string().default("local-ingest-secret"),
   MAX_UPLOAD_MB: z.coerce.number().int().positive().default(20),
 
