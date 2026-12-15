@@ -14,14 +14,59 @@ class EmbedderProtocol(Protocol):
     def embed_documents(self, texts: list[str]) -> list[list[float]]: ...
 
 
+class RotatingGeminiEmbedder:
+    """Rotates across multiple Gemini API keys whenever a key fails or hits quota."""
+
+    def __init__(self, api_keys: list[str], model: str) -> None:
+        if not api_keys:
+            raise RuntimeError(
+                "GEMINI_API_KEY or GEMINI_API_KEYS is not configured in .env."
+            )
+        self._api_keys = api_keys
+        self._model = model
+        self._index = 0
+        self._clients: dict[str, GoogleGenerativeAIEmbeddings] = {}
+
+    def _get_client(self, key: str) -> GoogleGenerativeAIEmbeddings:
+        client = self._clients.get(key)
+        if client is None:
+            client = GoogleGenerativeAIEmbeddings(
+                model=self._model,
+                google_api_key=key,
+            )
+            self._clients[key] = client
+        return client
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        last_exc: Exception | None = None
+        start = self._index % len(self._api_keys)
+
+        for offset in range(len(self._api_keys)):
+            idx = (start + offset) % len(self._api_keys)
+            key = self._api_keys[idx]
+            try:
+                result = self._get_client(key).embed_documents(texts)
+                self._index = idx
+                return result
+            except Exception as exc:  # noqa: BLE001
+                last_exc = exc
+                next_idx = (idx + 1) % len(self._api_keys)
+                self._index = next_idx
+                logger.warning(
+                    "Gemini embedding failed on key index %d, rotating to %d: %s",
+                    idx,
+                    next_idx,
+                    exc,
+                )
+
+        assert last_exc is not None
+        raise last_exc
+
+
 def get_gemini_embedder() -> EmbedderProtocol:
-    if not settings.gemini_api_key:
-        raise RuntimeError(
-            "GEMINI_API_KEY is not configured. Set it in .env before embedding."
-        )
-    return GoogleGenerativeAIEmbeddings(
+    return RotatingGeminiEmbedder(
+        api_keys=settings.get_gemini_api_keys(),
         model=settings.gemini_embedding_model,
-        google_api_key=settings.gemini_api_key,
     )
 
 

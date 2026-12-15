@@ -262,3 +262,29 @@ def test_progress_callbacks_reported_in_order(
     )
     assert res.status_code == 200
     assert recorded_stages == ["parsing", "chunking", "embedding", "ready"]
+
+
+def test_rotating_gemini_embedder_falls_back_on_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.embeddings import RotatingGeminiEmbedder
+
+    calls: list[str] = []
+
+    class FakeClient:
+        def __init__(self, key: str) -> None:
+            self.key = key
+
+        def embed_documents(self, texts: list[str]) -> list[list[float]]:
+            calls.append(self.key)
+            if self.key == "k1":
+                raise RuntimeError("429 quota exceeded")
+            return [[0.5] * 768 for _ in texts]
+
+    embedder = RotatingGeminiEmbedder(["k1", "k2"], "text-embedding-004")
+    monkeypatch.setattr(embedder, "_get_client", lambda k: FakeClient(k))
+
+    vectors = embedder.embed_documents(["hello"])
+    assert calls == ["k1", "k2"]
+    assert len(vectors) == 1
+    assert len(vectors[0]) == 768

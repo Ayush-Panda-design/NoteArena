@@ -27,6 +27,7 @@ const EnvSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().default(""),
 
   GEMINI_API_KEY: z.string().default(""),
+  GEMINI_API_KEYS: z.string().default(""),
   GEMINI_GENERATION_MODEL: z.string().min(1).default("gemini-2.5-flash"),
   GEMINI_EMBEDDING_MODEL: z.string().min(1).default("text-embedding-004"),
 

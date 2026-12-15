@@ -1,6 +1,7 @@
 import { GuestNicknameSchema, sanitizeNickname } from "@notearena/shared";
 import { describe, expect, it } from "vitest";
 import { sniffUploadedFile } from "../src/lib/file-sniff.js";
+import { withGeminiRotation } from "../src/lib/gemini.js";
 
 describe("file-type magic-byte sniffing", () => {
   it("accepts valid PDF, DOCX, and TXT payloads", () => {
@@ -41,5 +42,23 @@ describe("nickname sanitization", () => {
     );
     const parsed = GuestNicknameSchema.parse("  Quiz   Master  ");
     expect(parsed).toBe("Quiz Master");
+  });
+});
+
+describe("Gemini API key rotation", () => {
+  it("rotates to the next key when the current key fails", async () => {
+    const tried: number[] = [];
+    const result = await withGeminiRotation(
+      ["key-1", "key-2", "key-3"],
+      async (_client, idx) => {
+        tried.push(idx);
+        if (idx === 0) {
+          throw new Error("429 RESOURCE_EXHAUSTED");
+        }
+        return `ok-from-${idx}`;
+      },
+    );
+    expect(tried).toEqual([0, 1]);
+    expect(result).toBe("ok-from-1");
   });
 });

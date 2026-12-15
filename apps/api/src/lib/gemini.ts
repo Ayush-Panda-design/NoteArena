@@ -5,30 +5,82 @@ import {
   GeneratedQuestionCandidateSchema,
 } from "@notearena/shared";
 import { env } from "../config/env.js";
+import { logger } from "./logger.js";
 
-let client: GoogleGenAI | null = null;
+const clientCache = new Map<string, GoogleGenAI>();
+let currentKeyIndex = 0;
 
-export function getGeminiClient(): GoogleGenAI {
-  if (!env.GEMINI_API_KEY) {
-    throw new Error("GEMINI_API_KEY is not configured in environment");
-  }
+export function getGeminiApiKeys(): string[] {
+  const fromList = env.GEMINI_API_KEYS.split(",")
+    .map((k) => k.trim())
+    .filter((k) => k.length > 0);
+  const combined = env.GEMINI_API_KEY.trim()
+    ? [env.GEMINI_API_KEY.trim(), ...fromList]
+    : fromList;
+  return Array.from(new Set(combined));
+}
+
+function getClientForKey(apiKey: string): GoogleGenAI {
+  let client = clientCache.get(apiKey);
   if (!client) {
-    client = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
+    client = new GoogleGenAI({ apiKey });
+    clientCache.set(apiKey, client);
   }
   return client;
 }
 
-export async function embedText(text: string): Promise<number[]> {
-  const ai = getGeminiClient();
-  const res = await ai.models.embedContent({
-    model: env.GEMINI_EMBEDDING_MODEL,
-    contents: text,
-  });
-  const values = res.embeddings?.[0]?.values;
-  if (!values || values.length === 0) {
-    throw new Error("Gemini returned an empty embedding vector");
+export async function withGeminiRotation<T>(
+  keys: string[],
+  operation: (client: GoogleGenAI, keyIndex: number) => Promise<T>,
+): Promise<T> {
+  if (keys.length === 0) {
+    throw new Error(
+      "GEMINI_API_KEY or GEMINI_API_KEYS is not configured in environment",
+    );
   }
-  return values;
+
+  let lastError: unknown;
+  const startIndex = currentKeyIndex % keys.length;
+
+  for (let offset = 0; offset < keys.length; offset++) {
+    const idx = (startIndex + offset) % keys.length;
+    const key = keys[idx];
+    if (!key) continue;
+
+    try {
+      const result = await operation(getClientForKey(key), idx);
+      currentKeyIndex = idx;
+      return result;
+    } catch (error: unknown) {
+      lastError = error;
+      const nextIdx = (idx + 1) % keys.length;
+      currentKeyIndex = nextIdx;
+      logger.warn("Gemini API call failed; rotating API key", {
+        failedKeyIndex: idx,
+        nextKeyIndex: nextIdx,
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("All Gemini API keys failed");
+}
+
+export async function embedText(text: string): Promise<number[]> {
+  const keys = getGeminiApiKeys();
+  return withGeminiRotation(keys, async (ai) => {
+    const res = await ai.models.embedContent({
+      model: env.GEMINI_EMBEDDING_MODEL,
+      contents: text,
+    });
+    const values = res.embeddings?.[0]?.values;
+    if (!values || values.length === 0) {
+      throw new Error("Gemini returned an empty embedding vector");
+    }
+    return values;
+  });
 }
 
 const QUESTION_RESPONSE_SCHEMA = {
@@ -58,8 +110,6 @@ export async function generateQuestionFromChunk(params: {
   topic?: string | undefined;
   retryReason?: string | undefined;
 }): Promise<GeneratedQuestionCandidate> {
-  const ai = getGeminiClient();
-
   const topicLine = params.topic
     ? `Focus the question on the topic: "${params.topic}".`
     : "";
@@ -88,21 +138,24 @@ export async function generateQuestionFromChunk(params: {
     .filter(Boolean)
     .join("\n");
 
-  const response = await ai.models.generateContent({
-    model: env.GEMINI_GENERATION_MODEL,
-    contents: prompt,
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: QUESTION_RESPONSE_SCHEMA,
-      temperature: 0.3,
-    },
+  const keys = getGeminiApiKeys();
+  return withGeminiRotation(keys, async (ai) => {
+    const response = await ai.models.generateContent({
+      model: env.GEMINI_GENERATION_MODEL,
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: QUESTION_RESPONSE_SCHEMA,
+        temperature: 0.3,
+      },
+    });
+
+    const rawText = response.text;
+    if (!rawText) {
+      throw new Error("Gemini returned empty response text");
+    }
+
+    const parsedJson: unknown = JSON.parse(rawText);
+    return GeneratedQuestionCandidateSchema.parse(parsedJson);
   });
-
-  const rawText = response.text;
-  if (!rawText) {
-    throw new Error("Gemini returned empty response text");
-  }
-
-  const parsedJson: unknown = JSON.parse(rawText);
-  return GeneratedQuestionCandidateSchema.parse(parsedJson);
 }
