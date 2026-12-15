@@ -2,6 +2,7 @@ import type { z } from "zod";
 import type {
   CreateRoomInputSchema,
   DifficultySchema,
+  DocumentProgressEventSchema,
   DocumentSchema,
   DocumentStatusSchema,
   GameAnswerSchema,
@@ -9,13 +10,17 @@ import type {
   GameSchema,
   GameSettingsSchema,
   GameStatusSchema,
+  GeneratedQuestionCandidateSchema,
+  GenerateQuizInputSchema,
   HealthResponseSchema,
+  IngestStageSchema,
   JoinRoomInputSchema,
   QuestionOptionsSchema,
   QuestionPublicSchema,
   QuestionRevealSchema,
   QuizSetSchema,
   SubmitAnswerInputSchema,
+  UpdateQuestionInputSchema,
   UserSchema,
 } from "./schemas.js";
 
@@ -24,6 +29,7 @@ export type Difficulty = z.infer<typeof DifficultySchema>;
 export type GameStatus = z.infer<typeof GameStatusSchema>;
 export type QuestionOptions = z.infer<typeof QuestionOptionsSchema>;
 export type GameSettings = z.infer<typeof GameSettingsSchema>;
+export type IngestStage = z.infer<typeof IngestStageSchema>;
 
 export type User = z.infer<typeof UserSchema>;
 export type Document = z.infer<typeof DocumentSchema>;
@@ -38,3 +44,9 @@ export type CreateRoomInput = z.infer<typeof CreateRoomInputSchema>;
 export type JoinRoomInput = z.infer<typeof JoinRoomInputSchema>;
 export type SubmitAnswerInput = z.infer<typeof SubmitAnswerInputSchema>;
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
+export type DocumentProgressEvent = z.infer<typeof DocumentProgressEventSchema>;
+export type GenerateQuizInput = z.infer<typeof GenerateQuizInputSchema>;
+export type GeneratedQuestionCandidate = z.infer<
+  typeof GeneratedQuestionCandidateSchema
+>;
+export type UpdateQuestionInput = z.infer<typeof UpdateQuestionInputSchema>;

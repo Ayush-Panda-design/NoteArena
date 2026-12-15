@@ -80,3 +80,28 @@ Live multiplayer quiz platform that generates MCQs from your own study material 
 - [ ] Uploading a PDF containing a blank/scanned page marks that page in `needs_ocr_pages` and `metadata.needs_ocr = true`.
 - [ ] Uploading a `.docx` file produces chunks with heading-based `section` metadata.
 - [ ] Uploading an unsupported file (e.g. `.exe`) returns HTTP `415`; uploading a file over `MAX_UPLOAD_MB` returns HTTP `413`.
+
+---
+
+## Phase 3: Upload Flow & AI Quiz Generation (`apps/api`)
+
+### Features Implemented
+
+- **Document Upload & Lifecycle**:
+  - `POST /api/documents/upload`: validates extension/size, stages file on disk, inserts `documents` row (`pending`), and dispatches Inngest `document/uploaded`.
+  - `POST /api/ingest-callback` & `GET /api/documents/:id/progress`: receives stage progress from `apps/ingest` and streams SSE updates (`parsing` → `chunking` → `embedding` → `ready` / `failed`) to clients.
+  - tRPC `documents.list` and `documents.delete`.
+- **Inngest Workflows** (`/api/inngest`):
+  - `ingest-document`: streams staged file to `apps/ingest` with retries and updates document status.
+  - `generate-quiz`: selects source chunks (via `pgvector` cosine similarity when a topic is given, or even page spread + farthest-first embedding diversity otherwise), generates MCQs via Gemini JSON schema, validates `source_quote` fuzzy match + unique options + `correct_index` range + banned phrases (max 2 retries), deduplicates near-identical questions by embedding cosine similarity, and saves `questions` with `source_document_id` and `source_page`.
+- **Quiz Review & Rate Limiting**:
+  - tRPC `quiz.generate` (Redis rate-limited per user), `quiz.list`, `quiz.getById`, `quiz.updateQuestion`, and `quiz.deleteQuestion`.
+
+### Manual Test Checklist (Phase 3)
+
+- [ ] `pnpm --filter @notearena/api test` passes all unit tests.
+- [ ] `pnpm typecheck` passes across all workspace packages.
+- [ ] Upload a PDF via `POST /api/documents/upload` and observe SSE events on `GET /api/documents/:id/progress` transition through `parsing` → `chunking` → `embedding` → `ready`.
+- [ ] Call `quiz.generate` with 10 questions on the ingested document; verify `quiz.getById` returns 10 questions whose `sourceQuote` appears in the cited `sourcePage`.
+- [ ] Edit and delete a question via `quiz.updateQuestion` and `quiz.deleteQuestion`.
+- [ ] Trigger `quiz.generate` more than `GENERATION_RATE_LIMIT_MAX` times within 60s and verify Redis returns `TOO_MANY_REQUESTS`.

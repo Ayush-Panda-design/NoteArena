@@ -132,3 +132,44 @@ export const HealthResponseSchema = z.object({
   service: z.string().min(1),
   timestamp: z.string().datetime(),
 });
+
+export const IngestStageSchema = z.enum([
+  "parsing",
+  "chunking",
+  "embedding",
+  "ready",
+  "failed",
+]);
+
+export const DocumentProgressEventSchema = z.object({
+  documentId: z.string().uuid(),
+  status: z.enum(["processing", "ready", "failed"]),
+  stage: IngestStageSchema,
+  pageCount: z.number().int().nonnegative().default(0),
+  chunkCount: z.number().int().nonnegative().default(0),
+  error: z.string().nullable().optional(),
+});
+
+export const GenerateQuizInputSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  documentIds: z.array(z.string().uuid()).min(1).max(10),
+  questionCount: z.number().int().min(5).max(30).default(10),
+  difficulty: DifficultySchema.default("medium"),
+  topic: z.string().trim().min(1).max(200).optional(),
+});
+
+export const GeneratedQuestionCandidateSchema = z.object({
+  question: z.string().min(1),
+  options: QuestionOptionsSchema,
+  correct_index: z.number().int().min(0).max(3),
+  explanation: z.string().min(1),
+  source_quote: z.string().min(1),
+});
+
+export const UpdateQuestionInputSchema = z.object({
+  questionId: z.string().uuid(),
+  text: z.string().trim().min(1).optional(),
+  options: QuestionOptionsSchema.optional(),
+  correctIndex: z.number().int().min(0).max(3).optional(),
+  explanation: z.string().trim().min(1).optional(),
+});
