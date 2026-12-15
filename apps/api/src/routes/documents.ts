@@ -37,7 +37,8 @@ documentsRouter.post(
   "/documents/upload",
   requireAuth,
   upload.single("file"),
-  async (req: AuthenticatedRequest, res) => {
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
     const file = req.file;
     if (!file) {
       res.status(400).json({ error: "Missing multipart file field 'file'" });
@@ -99,6 +100,9 @@ documentsRouter.post(
       filename: safeName,
       status: "pending",
     });
+    } catch (err) {
+      next(err);
+    }
   },
 );
 

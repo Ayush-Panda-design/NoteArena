@@ -58,7 +58,8 @@ async function authRateLimit(
 
 export const authRouter = Router();
 
-authRouter.post("/signup", authRateLimit, async (req, res) => {
+authRouter.post("/signup", authRateLimit, async (req, res, next) => {
+  try {
   const parsed = SignupInputSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.flatten() });
@@ -100,9 +101,13 @@ authRouter.post("/signup", authRateLimit, async (req, res) => {
   const user: AuthUser = created;
   setAuthCookie(res, signAuthToken(user));
   res.status(201).json({ user });
+  } catch (err) {
+    next(err);
+  }
 });
 
-authRouter.post("/login", authRateLimit, async (req, res) => {
+authRouter.post("/login", authRateLimit, async (req, res, next) => {
+  try {
   const parsed = LoginInputSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.flatten() });
@@ -134,6 +139,9 @@ authRouter.post("/login", authRateLimit, async (req, res) => {
   };
   setAuthCookie(res, signAuthToken(user));
   res.status(200).json({ user });
+  } catch (err) {
+    next(err);
+  }
 });
 
 authRouter.post("/logout", (_req, res) => {

@@ -103,6 +103,19 @@ app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
     return;
   }
 
+  const errCode =
+    typeof err === "object" && err !== null && "code" in err
+      ? (err as { code?: unknown }).code
+      : undefined;
+  if (errCode === "ECONNREFUSED") {
+    reportError(err, { path: req.path, method: req.method });
+    res.status(503).json({
+      error:
+        "Database unavailable. Start PostgreSQL & Redis (e.g. docker compose up -d) and run pnpm db:migrate.",
+    });
+    return;
+  }
+
   reportError(err, { path: req.path, method: req.method });
   res.status(500).json({
     error:
