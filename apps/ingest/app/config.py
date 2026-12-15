@@ -16,5 +16,11 @@ class Settings(BaseSettings):
     gemini_generation_model: str = "gemini-2.5-flash"
     gemini_embedding_model: str = "text-embedding-004"
 
+    max_upload_mb: int = 20
+    chunk_size: int = 800
+    chunk_overlap: int = 100
+    embedding_batch_size: int = 32
+    embedding_dimensions: int = 768
+
 
 settings = Settings()

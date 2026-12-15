@@ -55,3 +55,28 @@ Live multiplayer quiz platform that generates MCQs from your own study material 
 - [ ] `GET http://localhost:8000/health` returns HTTP `200` with `{"status":"ok","service":"ingest",...}`.
 - [ ] `http://localhost:3000` renders the NoteArena Phase 1 landing page.
 - [ ] `pnpm typecheck` passes across all workspace packages.
+
+---
+
+## Phase 2: `apps/ingest` Document Ingestion Service
+
+### Features Implemented
+
+- `POST /ingest` accepting multipart `file`, `document_id` (UUID), optional `callback_url` / `callback_secret`, and `persist` flag.
+- Rejects unsupported file extensions (`415`) and files exceeding `MAX_UPLOAD_MB` (`413`).
+- Format-specific LangChain loaders:
+  - **PDF (PyMuPDF)**: 1 `Document` per page with `{source, page, total_pages}`, repeated header/footer & page-number stripping, hyphenated line break repair, and `needs_ocr` flagging for scanned/empty pages.
+  - **DOCX**: Heading-based `section` citations (`citation_unit: "section"`).
+  - **CSV / XLSX**: Row-group aware chunks (rows are never split) with `sheet`, `row_start`, and `row_end` metadata.
+  - **TXT**: Plain text loader with prose cleaning.
+- Page-boundary-preserving `RecursiveCharacterTextSplitter` (~800 chars, 100 overlap) for prose.
+- Batched Gemini embeddings (`GEMINI_EMBEDDING_MODEL`) with exponential backoff retry.
+- Progress callbacks (`parsing` → `chunking` → `embedding` → `ready` / `failed`).
+
+### Manual Test Checklist (Phase 2)
+
+- [ ] `cd apps/ingest && uv run python -m pytest -v` passes all unit & integration tests.
+- [ ] Uploading a 20-page PDF to `POST /ingest` returns chunks with exact `page_number` (1–20), no cross-page leakage, and 768-dim `embedding` vectors (with `GEMINI_API_KEY` set).
+- [ ] Uploading a PDF containing a blank/scanned page marks that page in `needs_ocr_pages` and `metadata.needs_ocr = true`.
+- [ ] Uploading a `.docx` file produces chunks with heading-based `section` metadata.
+- [ ] Uploading an unsupported file (e.g. `.exe`) returns HTTP `415`; uploading a file over `MAX_UPLOAD_MB` returns HTTP `413`.
