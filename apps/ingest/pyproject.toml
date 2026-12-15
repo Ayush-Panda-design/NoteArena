@@ -2,7 +2,7 @@
 name = "notearena-ingest"
 version = "0.1.0"
 description = "NoteArena document ingestion and AI question generation service"
-requires-python = ">=3.11,<3.12"
+requires-python = ">=3.11,<3.13"
 dependencies = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.34.0",

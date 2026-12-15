@@ -6,3 +6,4 @@ nodeLinker: hoisted
 
 onlyBuiltDependencies:
   - esbuild
+  - protobufjs
