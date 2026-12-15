@@ -19,7 +19,7 @@ import {
   quizSets,
 } from "./db/schema.js";
 import { getGameEngine } from "./game/instance.js";
-import { inngest } from "./inngest/client.js";
+import { dispatchQuizGenerationJob } from "./inngest/functions.js";
 import { checkRateLimit, getRedis } from "./lib/redis.js";
 import { protectedProcedure, publicProcedure, router } from "./trpc.js";
 
@@ -119,16 +119,13 @@ export const appRouter = router({
           difficulty: input.difficulty,
         });
 
-        await inngest.send({
-          name: "quiz/generate.requested",
-          data: {
-            quizSetId,
-            userId: ctx.user.id,
-            documentIds: input.documentIds,
-            questionCount: input.questionCount,
-            difficulty: input.difficulty,
-            topic: input.topic,
-          },
+        await dispatchQuizGenerationJob({
+          quizSetId,
+          userId: ctx.user.id,
+          documentIds: input.documentIds,
+          questionCount: input.questionCount,
+          difficulty: input.difficulty,
+          topic: input.topic,
         });
 
         return { quizSetId, status: "queued" as const };

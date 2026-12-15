@@ -72,6 +72,18 @@ export function DashboardClient({
     void loadData();
   }, [loadData]);
 
+  // Poll document list while any document is still pending or processing
+  useEffect(() => {
+    const hasActive = docs.some(
+      (d) => d.status === "pending" || d.status === "processing",
+    );
+    if (!hasActive) return;
+    const timer = setInterval(() => {
+      void loadData();
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [docs, loadData]);
+
   function subscribeProgress(documentId: string, filename: string) {
     setProgressMap((prev) => ({
       ...prev,

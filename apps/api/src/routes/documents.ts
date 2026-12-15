@@ -9,7 +9,7 @@ import { z } from "zod";
 import { env } from "../config/env.js";
 import { db } from "../db/index.js";
 import { documents } from "../db/schema.js";
-import { inngest } from "../inngest/client.js";
+import { dispatchIngestJob } from "../inngest/functions.js";
 import { type AuthenticatedRequest, requireAuth } from "../lib/auth.js";
 import { sniffUploadedFile } from "../lib/file-sniff.js";
 import { progressHub } from "../lib/progress.js";
@@ -85,14 +85,11 @@ documentsRouter.post(
       pageCount: 0,
     });
 
-    await inngest.send({
-      name: "document/uploaded",
-      data: {
-        documentId,
-        filePath,
-        filename: safeName,
-        mimeType: file.mimetype || "application/octet-stream",
-      },
+    await dispatchIngestJob({
+      documentId,
+      filePath,
+      filename: safeName,
+      mimeType: file.mimetype || "application/octet-stream",
     });
 
     res.status(202).json({
