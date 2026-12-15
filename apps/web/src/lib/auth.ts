@@ -5,7 +5,11 @@ import { redirect } from "next/navigation";
 export const AUTH_COOKIE_NAME = "notearena_token";
 
 export function getApiBaseUrl(): string {
-  return process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+  return (
+    process.env.API_URL ??
+    process.env.NEXT_PUBLIC_API_URL ??
+    "http://localhost:4000"
+  );
 }
 
 export async function getServerUser(): Promise<AuthUser | null> {

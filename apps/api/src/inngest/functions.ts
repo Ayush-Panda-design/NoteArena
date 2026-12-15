@@ -56,8 +56,8 @@ export async function runDocumentIngest(
     form.append("callback_secret", env.INGEST_CALLBACK_SECRET);
     form.append("persist", "true");
 
-    const ingestUrl = env.INGEST_URL.replace("://localhost", "://127.0.0.1");
-    const response = await fetch(`${ingestUrl}/ingest`, {
+    const ingestBase = env.INGEST_URL.replace("://localhost", "://127.0.0.1");
+    const response = await fetch(new URL("/ingest", ingestBase), {
       method: "POST",
       body: form,
     });

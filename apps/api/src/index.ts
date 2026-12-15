@@ -175,6 +175,10 @@ io.on("connection", (socket) => {
   gameEngine.registerSocket(socket);
 });
 
-httpServer.listen(env.API_PORT, () => {
-  logger.info(`API server listening on http://localhost:${env.API_PORT}`);
-});
+if (!process.env.VERCEL) {
+  httpServer.listen(env.API_PORT, () => {
+    logger.info(`API server listening on http://localhost:${env.API_PORT}`);
+  });
+}
+
+export default app;

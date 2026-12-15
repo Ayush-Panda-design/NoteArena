@@ -8,7 +8,7 @@ interface AuthFormProps {
   mode: "login" | "signup";
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 export function AuthForm({ mode }: AuthFormProps) {
   const router = useRouter();
