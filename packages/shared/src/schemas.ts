@@ -197,3 +197,80 @@ export const GuestNicknameSchema = z
   .trim()
   .min(1, "Nickname is required")
   .max(32, "Nickname must be 32 characters or less");
+
+export const GamePhaseSchema = z.enum([
+  "lobby",
+  "countdown",
+  "question_active",
+  "reveal",
+  "leaderboard",
+  "paused",
+  "finished",
+]);
+
+export const KickPlayerInputSchema = z.object({
+  roomCode: RoomCodeSchema,
+  playerId: z.string().uuid(),
+});
+
+export const StartGameInputSchema = z.object({
+  roomCode: RoomCodeSchema,
+});
+
+export const SocketSubmitAnswerSchema = z.object({
+  roomCode: RoomCodeSchema,
+  questionId: z.string().uuid(),
+  chosenIndex: z.number().int().min(0).max(3),
+});
+
+export const LobbyPlayerSchema = z.object({
+  playerId: z.string().uuid(),
+  userId: z.string().uuid().nullable(),
+  nickname: z.string(),
+  score: z.number().int().nonnegative(),
+  streak: z.number().int().nonnegative(),
+  connected: z.boolean(),
+});
+
+export const QuestionStartPayloadSchema = z.object({
+  questionIndex: z.number().int().nonnegative(),
+  totalQuestions: z.number().int().positive(),
+  question: QuestionPublicSchema,
+  serverStartTs: z.number().int().positive(),
+  durationMs: z.number().int().positive(),
+});
+
+export const AnswerAckPayloadSchema = z.object({
+  questionId: z.string().uuid(),
+  accepted: z.boolean(),
+  reason: z.string().optional(),
+});
+
+export const QuestionRevealPayloadSchema = z.object({
+  questionId: z.string().uuid(),
+  correctIndex: z.number().int().min(0).max(3),
+  explanation: z.string(),
+  sourceDocumentId: z.string().uuid(),
+  sourceFilename: z.string(),
+  sourcePage: z.number().int().positive(),
+  sourceQuote: z.string(),
+  distribution: z.tuple([
+    z.number().int().nonnegative(),
+    z.number().int().nonnegative(),
+    z.number().int().nonnegative(),
+    z.number().int().nonnegative(),
+  ]),
+});
+
+export const LeaderboardEntrySchema = z.object({
+  playerId: z.string().uuid(),
+  nickname: z.string(),
+  score: z.number().int().nonnegative(),
+  rank: z.number().int().positive(),
+  streak: z.number().int().nonnegative(),
+});
+
+export const LeaderboardUpdatePayloadSchema = z.object({
+  top10: z.array(LeaderboardEntrySchema),
+  self: LeaderboardEntrySchema.nullable(),
+});

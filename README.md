@@ -132,3 +132,48 @@ Live multiplayer quiz platform that generates MCQs from your own study material 
 - [ ] Unauthenticated `POST /api/documents/upload` and `quiz.generate` requests return `401` / `UNAUTHORIZED`.
 - [ ] Socket.io connection with `{ auth: { nickname: "Guest1" } }` succeeds as guest; connection with neither JWT nor nickname is rejected.
 - [ ] Exceeding `AUTH_RATE_LIMIT_MAX` requests to `/api/auth/login` returns HTTP `429`.
+
+---
+
+## Phase 5: Socket.io Game Engine (`apps/api`)
+
+### Features Implemented
+
+- **Shared Socket Events & Schemas** (`packages/shared`):
+  - `lobby:player_joined`, `lobby:player_left`, `lobby:kicked`, `lobby:countdown`, `game:start`, `question:start`, `answer:submit`, `answer:ack`, `question:reveal`, `leaderboard:update`, `game:paused`, `game:resumed`, `game:end`, `clock:ping`, `clock:pong`.
+- **Server-Authoritative Game Engine** (`apps/api/src/game/`):
+  - Generates unambiguous 6-character room codes (excludes `0/O/1/I`).
+  - Stores room state in Redis (`RedisRoomStore`) with TTL cleanup and uses `@socket.io/redis-adapter`.
+  - Enforces unique nicknames per room, host-only `lobby:kick` and `game:start`, synced countdown, and server-owned timers.
+  - Never exposes `correctIndex`, `explanation`, or `sourceQuote` before `question:reveal`.
+  - Linear time-scaled scoring (`1000` down to `500` base points) + consecutive streak bonus (`+10%` per prior correct answer, capped at `+50%`), rejecting duplicate and post-deadline answers using server receive time.
+  - Auto-advances when all connected players have answered, supports mid-game player reconnection, pauses 30s on host disconnect (transferring host or ending cleanly), and persists `game_players`, `game_answers`, and `games.status = 'finished'` to Postgres.
+- **tRPC Room Endpoints**: `games.create` (protected) and `games.getReview` (finished games only).
+
+### Manual Test Checklist (Phase 5)
+
+- [ ] `pnpm --filter @notearena/api test` passes all unit and 3-player Socket.io integration tests.
+- [ ] `pnpm typecheck` passes across all workspace packages.
+- [ ] Host creates a room via `games.create`, 3 players join via `room:join` with unique nicknames, and host starts the game.
+- [ ] Verify `question:start` payload contains no `correctIndex` or `explanation`.
+- [ ] Verify faster correct answers score more than slower ones, wrong/late/duplicate answers are rejected or score 0, and `game:end` persists results to Postgres.
+
+---
+
+## Phase 6: `apps/web` Game-Show UI
+
+### Features Implemented
+
+- **Landing (`/`)**: Overview, "Host a game", and "Join with code" CTAs.
+- **Dashboard (`/dashboard`)**: Multipart document upload with per-file SSE progress (`parsing` → `chunking` → `embedding` → `ready`/`failed`), status badges, document deletion, and quiz set list.
+- **Quiz Builder (`/quiz/new` & `/quiz/[id]`)**: Document selector, question count (5–30), difficulty, optional topic, generation polling, and review screen to edit, delete, or regenerate questions with source page badges + "Host Game" launch.
+- **Host Lobby & Live View (`/host/[code]`)**: Big 6-character room code, QR code (`qrcode.react`), live player list with kick/start controls, synced countdown, and **live answer distribution bars** during active questions.
+- **Player Join & Live Game (`/join` & `/play/[code]`)**: Mobile-first code + nickname entry, server-timestamp-synced `CountdownRing` (with `clock:ping` offset), 4 color-coded accessible answer buttons (with `1–4` keyboard shortcuts), instant "Answer Locked" feedback, reveal with explanation + source citation, animated leaderboard, and visible "Reconnecting..." state.
+- **Results & Review (`/results/[code]`)**: Podium for top 3, final standings, and per-question review with `source: file, p.X` citations.
+
+### Manual Test Checklist (Phase 6)
+
+- [ ] `pnpm typecheck` and `pnpm --filter @notearena/web build` succeed with zero errors.
+- [ ] Host logs in, uploads a PDF on `/dashboard`, watches SSE progress reach `ready`, generates a quiz on `/quiz/new`, reviews/edits questions on `/quiz/[id]`, and clicks **Host Game**.
+- [ ] Two players on mobile/browser open `/join` (or scan the QR code), enter unique nicknames, and appear live in `/host/[code]`.
+- [ ] Host clicks **Start Game**; all screens show synced countdowns, host sees live answer distribution bars update as players tap answers, players see "Answer Locked", reveal + leaderboard between rounds, and `/results/[code]` podium + `source: file, p.X` review at the end.

@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import {
+  CreateRoomInputSchema,
   GenerateQuizInputSchema,
   HealthResponseSchema,
+  RoomCodeSchema,
   UpdateQuestionInputSchema,
 } from "@notearena/shared";
 import { TRPCError } from "@trpc/server";
@@ -9,7 +11,14 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { env } from "./config/env.js";
 import { db } from "./db/index.js";
-import { documents, questions, quizSets } from "./db/schema.js";
+import {
+  documents,
+  gamePlayers,
+  games,
+  questions,
+  quizSets,
+} from "./db/schema.js";
+import { getGameEngine } from "./game/instance.js";
 import { inngest } from "./inngest/client.js";
 import { checkRateLimit, getRedis } from "./lib/redis.js";
 import { protectedProcedure, publicProcedure, router } from "./trpc.js";
@@ -234,6 +243,81 @@ export const appRouter = router({
 
         await db.delete(questions).where(eq(questions.id, input.id));
         return { deletedId: input.id };
+      }),
+  }),
+
+  games: router({
+    create: protectedProcedure
+      .input(CreateRoomInputSchema)
+      .mutation(async ({ ctx, input }) => {
+        try {
+          return await getGameEngine().createRoom({
+            quizSetId: input.quizSetId,
+            hostUserId: ctx.user.id,
+            settings: input.settings,
+          });
+        } catch (error: unknown) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message:
+              error instanceof Error ? error.message : "Failed to create room",
+          });
+        }
+      }),
+
+    getReview: publicProcedure
+      .input(z.object({ roomCode: RoomCodeSchema }))
+      .query(async ({ input }) => {
+        const [game] = await db
+          .select()
+          .from(games)
+          .where(eq(games.roomCode, input.roomCode));
+
+        if (!game) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Game not found",
+          });
+        }
+
+        if (game.status !== "finished") {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Review is only available after the game finishes",
+          });
+        }
+
+        const [players, reviewQuestions] = await Promise.all([
+          db
+            .select()
+            .from(gamePlayers)
+            .where(eq(gamePlayers.gameId, game.id)),
+          db
+            .select({
+              id: questions.id,
+              quizSetId: questions.quizSetId,
+              text: questions.text,
+              options: questions.options,
+              correctIndex: questions.correctIndex,
+              explanation: questions.explanation,
+              sourceDocumentId: questions.sourceDocumentId,
+              sourceFilename: documents.filename,
+              sourcePage: questions.sourcePage,
+              sourceQuote: questions.sourceQuote,
+              difficulty: questions.difficulty,
+            })
+            .from(questions)
+            .innerJoin(documents, eq(questions.sourceDocumentId, documents.id))
+            .where(eq(questions.quizSetId, game.quizSetId)),
+        ]);
+
+        return {
+          game,
+          players: players.sort(
+            (a, b) => (a.finalRank ?? 999) - (b.finalRank ?? 999),
+          ),
+          questions: reviewQuestions,
+        };
       }),
   }),
 });

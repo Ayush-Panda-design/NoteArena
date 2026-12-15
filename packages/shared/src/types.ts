@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type {
+  AnswerAckPayloadSchema,
   AuthUserSchema,
   CreateRoomInputSchema,
   DifficultySchema,
@@ -7,6 +8,7 @@ import type {
   DocumentSchema,
   DocumentStatusSchema,
   GameAnswerSchema,
+  GamePhaseSchema,
   GamePlayerSchema,
   GameSchema,
   GameSettingsSchema,
@@ -16,12 +18,19 @@ import type {
   HealthResponseSchema,
   IngestStageSchema,
   JoinRoomInputSchema,
+  KickPlayerInputSchema,
+  LeaderboardEntrySchema,
+  LeaderboardUpdatePayloadSchema,
+  LobbyPlayerSchema,
   LoginInputSchema,
   QuestionOptionsSchema,
   QuestionPublicSchema,
+  QuestionRevealPayloadSchema,
   QuestionRevealSchema,
+  QuestionStartPayloadSchema,
   QuizSetSchema,
   SignupInputSchema,
+  SocketSubmitAnswerSchema,
   SubmitAnswerInputSchema,
   UpdateQuestionInputSchema,
   UserSchema,
@@ -56,3 +65,14 @@ export type UpdateQuestionInput = z.infer<typeof UpdateQuestionInputSchema>;
 export type SignupInput = z.infer<typeof SignupInputSchema>;
 export type LoginInput = z.infer<typeof LoginInputSchema>;
 export type AuthUser = z.infer<typeof AuthUserSchema>;
+export type GamePhase = z.infer<typeof GamePhaseSchema>;
+export type LobbyPlayer = z.infer<typeof LobbyPlayerSchema>;
+export type QuestionStartPayload = z.infer<typeof QuestionStartPayloadSchema>;
+export type AnswerAckPayload = z.infer<typeof AnswerAckPayloadSchema>;
+export type QuestionRevealPayload = z.infer<typeof QuestionRevealPayloadSchema>;
+export type LeaderboardEntry = z.infer<typeof LeaderboardEntrySchema>;
+export type LeaderboardUpdatePayload = z.infer<
+  typeof LeaderboardUpdatePayloadSchema
+>;
+export type SocketSubmitAnswerInput = z.infer<typeof SocketSubmitAnswerSchema>;
+export type KickPlayerInput = z.infer<typeof KickPlayerInputSchema>;

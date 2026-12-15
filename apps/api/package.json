@@ -17,6 +17,7 @@
   "dependencies": {
     "@google/genai": "^0.14.1",
     "@notearena/shared": "workspace:*",
+    "@socket.io/redis-adapter": "^8.3.0",
     "@trpc/server": "^11.0.0",
     "bcryptjs": "^2.4.3",
     "cookie": "^1.0.2",
@@ -44,6 +45,7 @@
     "@types/node": "^22.13.10",
     "@types/pg": "^8.11.11",
     "drizzle-kit": "^0.30.6",
+    "socket.io-client": "^4.8.1",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2",
     "vitest": "^3.0.9"

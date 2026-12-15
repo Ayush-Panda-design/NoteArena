@@ -1,12 +1,15 @@
 import { createServer } from "node:http";
-import { HealthResponseSchema, SOCKET_EVENTS } from "@notearena/shared";
+import { HealthResponseSchema } from "@notearena/shared";
+import { createAdapter } from "@socket.io/redis-adapter";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
 import { serve } from "inngest/express";
+import { Redis } from "ioredis";
 import { Server as SocketIOServer } from "socket.io";
 import { env } from "./config/env.js";
+import { initGameEngine } from "./game/instance.js";
 import { inngest } from "./inngest/client.js";
 import { inngestFunctions } from "./inngest/functions.js";
 import { authenticateSocketHandshake } from "./lib/auth.js";
@@ -63,6 +66,24 @@ const io = new SocketIOServer(httpServer, {
   },
 });
 
+async function attachRedisAdapter(): Promise<void> {
+  try {
+    const pubClient = new Redis(env.REDIS_URL, { lazyConnect: true });
+    const subClient = pubClient.duplicate();
+    await Promise.all([pubClient.connect(), subClient.connect()]);
+    io.adapter(createAdapter(pubClient, subClient));
+    console.log("[api] Socket.io Redis adapter attached");
+  } catch {
+    console.warn(
+      "[api] Redis unavailable at startup; using default in-memory Socket.io adapter",
+    );
+  }
+}
+
+void attachRedisAdapter();
+
+const gameEngine = initGameEngine(io);
+
 io.use((socket, next) => {
   try {
     const authResult = authenticateSocketHandshake(
@@ -81,25 +102,7 @@ io.use((socket, next) => {
 });
 
 io.on("connection", (socket) => {
-  const auth = socket.data.auth as ReturnType<
-    typeof authenticateSocketHandshake
-  >;
-  console.log(
-    `[api] socket connected: ${socket.id} (${auth.isGuest ? `guest:${auth.nickname}` : `user:${auth.user.email}`})`,
-  );
-
-  // Guests cannot trigger host-only events like starting a game
-  socket.on(SOCKET_EVENTS.GAME_START, () => {
-    if (auth.isGuest) {
-      socket.emit(SOCKET_EVENTS.ERROR, {
-        message: "Only authenticated hosts can start a game",
-      });
-    }
-  });
-
-  socket.on("disconnect", () => {
-    console.log(`[api] socket disconnected: ${socket.id}`);
-  });
+  gameEngine.registerSocket(socket);
 });
 
 httpServer.listen(env.API_PORT, () => {
