@@ -66,6 +66,15 @@ app.get("/health", (_req, res) => {
   res.status(200).json(payload);
 });
 
+app.get("/api/health", (_req, res) => {
+  const payload = HealthResponseSchema.parse({
+    status: "ok",
+    service: "api",
+    timestamp: new Date().toISOString(),
+  });
+  res.status(200).json(payload);
+});
+
 app.use(
   "/api/inngest",
   serve({
@@ -137,9 +146,14 @@ const io = new SocketIOServer(httpServer, {
 });
 
 async function attachRedisAdapter(): Promise<void> {
+  if (process.env.VERCEL) {
+    return;
+  }
   try {
     const pubClient = new Redis(env.REDIS_URL, { lazyConnect: true });
     const subClient = pubClient.duplicate();
+    pubClient.on("error", () => {});
+    subClient.on("error", () => {});
     await Promise.all([pubClient.connect(), subClient.connect()]);
     io.adapter(createAdapter(pubClient, subClient));
     logger.info("Socket.io Redis adapter attached");
