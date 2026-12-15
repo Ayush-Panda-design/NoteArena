@@ -4,10 +4,10 @@
   "private": true,
   "packageManager": "pnpm@12.3.4",
   "scripts": {
-    "dev": "turbo run dev",
-    "build": "turbo run build",
-    "typecheck": "turbo run typecheck",
-    "lint": "turbo run lint",
+    "dev": "pnpm -r --parallel dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
     "db:generate": "pnpm --filter @notearena/api db:generate",
     "db:migrate": "pnpm --filter @notearena/api db:migrate",
     "db:seed": "pnpm --filter @notearena/api db:seed"

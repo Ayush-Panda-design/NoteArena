@@ -1,0 +1,20 @@
+from pathlib import Path
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=str(Path(__file__).resolve().parents[3] / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    ingest_port: int = 8000
+    api_origin: str = "http://localhost:4000"
+    database_url: str = "postgresql://notearena:notearena@localhost:5432/notearena"
+    gemini_api_key: str = ""
+    gemini_generation_model: str = "gemini-2.5-flash"
+    gemini_embedding_model: str = "text-embedding-004"
+
+
+settings = Settings()
