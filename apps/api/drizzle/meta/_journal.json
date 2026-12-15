@@ -8,6 +8,13 @@
       "when": 1797345001456,
       "tag": "0000_sloppy_whiplash",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797345919016,
+      "tag": "0001_sticky_blade",
+      "breakpoints": true
     }
   ]
 }

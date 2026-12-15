@@ -12,7 +12,7 @@ import { db } from "./db/index.js";
 import { documents, questions, quizSets } from "./db/schema.js";
 import { inngest } from "./inngest/client.js";
 import { checkRateLimit, getRedis } from "./lib/redis.js";
-import { publicProcedure, router } from "./trpc.js";
+import { protectedProcedure, publicProcedure, router } from "./trpc.js";
 
 const UuidInputSchema = z.object({ id: z.string().uuid() });
 
@@ -23,16 +23,20 @@ export const appRouter = router({
     timestamp: new Date().toISOString(),
   })),
 
+  auth: router({
+    me: publicProcedure.query(({ ctx }) => ctx.user),
+  }),
+
   documents: router({
-    list: publicProcedure.query(async ({ ctx }) => {
+    list: protectedProcedure.query(async ({ ctx }) => {
       return db
         .select()
         .from(documents)
-        .where(eq(documents.ownerId, ctx.userId))
+        .where(eq(documents.ownerId, ctx.user.id))
         .orderBy(desc(documents.createdAt));
     }),
 
-    delete: publicProcedure
+    delete: protectedProcedure
       .input(UuidInputSchema)
       .mutation(async ({ ctx, input }) => {
         const deleted = await db
@@ -40,7 +44,7 @@ export const appRouter = router({
           .where(
             and(
               eq(documents.id, input.id),
-              eq(documents.ownerId, ctx.userId),
+              eq(documents.ownerId, ctx.user.id),
             ),
           )
           .returning({ id: documents.id });
@@ -56,12 +60,12 @@ export const appRouter = router({
   }),
 
   quiz: router({
-    generate: publicProcedure
+    generate: protectedProcedure
       .input(GenerateQuizInputSchema)
       .mutation(async ({ ctx, input }) => {
         const limitResult = await checkRateLimit(
           getRedis(),
-          `ratelimit:quiz-gen:${ctx.userId}`,
+          `ratelimit:quiz-gen:${ctx.user.id}`,
           env.GENERATION_RATE_LIMIT_MAX,
           env.GENERATION_RATE_LIMIT_WINDOW_SEC,
         );
@@ -78,7 +82,7 @@ export const appRouter = router({
           .where(
             and(
               inArray(documents.id, input.documentIds),
-              eq(documents.ownerId, ctx.userId),
+              eq(documents.ownerId, ctx.user.id),
             ),
           );
 
@@ -100,7 +104,7 @@ export const appRouter = router({
         const quizSetId = randomUUID();
         await db.insert(quizSets).values({
           id: quizSetId,
-          ownerId: ctx.userId,
+          ownerId: ctx.user.id,
           title: input.title,
           documentIds: input.documentIds,
           difficulty: input.difficulty,
@@ -110,7 +114,7 @@ export const appRouter = router({
           name: "quiz/generate.requested",
           data: {
             quizSetId,
-            userId: ctx.userId,
+            userId: ctx.user.id,
             documentIds: input.documentIds,
             questionCount: input.questionCount,
             difficulty: input.difficulty,
@@ -121,15 +125,15 @@ export const appRouter = router({
         return { quizSetId, status: "queued" as const };
       }),
 
-    list: publicProcedure.query(async ({ ctx }) => {
+    list: protectedProcedure.query(async ({ ctx }) => {
       return db
         .select()
         .from(quizSets)
-        .where(eq(quizSets.ownerId, ctx.userId))
+        .where(eq(quizSets.ownerId, ctx.user.id))
         .orderBy(desc(quizSets.createdAt));
     }),
 
-    getById: publicProcedure
+    getById: protectedProcedure
       .input(UuidInputSchema)
       .query(async ({ ctx, input }) => {
         const [quizSet] = await db
@@ -138,7 +142,7 @@ export const appRouter = router({
           .where(
             and(
               eq(quizSets.id, input.id),
-              eq(quizSets.ownerId, ctx.userId),
+              eq(quizSets.ownerId, ctx.user.id),
             ),
           );
 
@@ -160,7 +164,7 @@ export const appRouter = router({
         };
       }),
 
-    updateQuestion: publicProcedure
+    updateQuestion: protectedProcedure
       .input(UpdateQuestionInputSchema)
       .mutation(async ({ ctx, input }) => {
         const [existing] = await db
@@ -172,7 +176,7 @@ export const appRouter = router({
           .innerJoin(quizSets, eq(questions.quizSetId, quizSets.id))
           .where(eq(questions.id, input.questionId));
 
-        if (!existing || existing.ownerId !== ctx.userId) {
+        if (!existing || existing.ownerId !== ctx.user.id) {
           throw new TRPCError({
             code: "NOT_FOUND",
             message: "Question not found",
@@ -209,7 +213,7 @@ export const appRouter = router({
         return updated;
       }),
 
-    deleteQuestion: publicProcedure
+    deleteQuestion: protectedProcedure
       .input(UuidInputSchema)
       .mutation(async ({ ctx, input }) => {
         const [existing] = await db
@@ -221,7 +225,7 @@ export const appRouter = router({
           .innerJoin(quizSets, eq(questions.quizSetId, quizSets.id))
           .where(eq(questions.id, input.id));
 
-        if (!existing || existing.ownerId !== ctx.userId) {
+        if (!existing || existing.ownerId !== ctx.user.id) {
           throw new TRPCError({
             code: "NOT_FOUND",
             message: "Question not found",

@@ -173,3 +173,27 @@ export const UpdateQuestionInputSchema = z.object({
   correctIndex: z.number().int().min(0).max(3).optional(),
   explanation: z.string().trim().min(1).optional(),
 });
+
+export const SignupInputSchema = z.object({
+  email: z.string().trim().email().toLowerCase(),
+  name: z.string().trim().min(1).max(120),
+  password: z.string().min(8).max(128),
+});
+
+export const LoginInputSchema = z.object({
+  email: z.string().trim().email().toLowerCase(),
+  password: z.string().min(1).max(128),
+});
+
+export const AuthUserSchema = z.object({
+  id: z.string().uuid(),
+  email: z.string().email(),
+  name: z.string(),
+  avatar: z.string().nullable(),
+});
+
+export const GuestNicknameSchema = z
+  .string()
+  .trim()
+  .min(1, "Nickname is required")
+  .max(32, "Nickname must be 32 characters or less");

@@ -10,7 +10,7 @@ import { env } from "../config/env.js";
 import { db } from "../db/index.js";
 import { documents } from "../db/schema.js";
 import { inngest } from "../inngest/client.js";
-import { resolveUserId } from "../lib/auth.js";
+import { type AuthenticatedRequest, requireAuth } from "../lib/auth.js";
 import { progressHub } from "../lib/progress.js";
 
 const ALLOWED_EXTENSIONS = new Set([".pdf", ".docx", ".txt", ".csv", ".xlsx"]);
@@ -35,8 +35,9 @@ export const documentsRouter = Router();
 
 documentsRouter.post(
   "/documents/upload",
+  requireAuth,
   upload.single("file"),
-  async (req, res) => {
+  async (req: AuthenticatedRequest, res) => {
     const file = req.file;
     if (!file) {
       res.status(400).json({ error: "Missing multipart file field 'file'" });
@@ -52,7 +53,7 @@ documentsRouter.post(
       return;
     }
 
-    const ownerId = resolveUserId(req.headers["x-user-id"]);
+    const ownerId = req.authUser!.id;
     const documentId = randomUUID();
     const uploadDir = join(process.cwd(), "uploads", documentId);
     const filePath = join(uploadDir, safeName);
@@ -132,7 +133,10 @@ documentsRouter.post("/ingest-callback", async (req, res) => {
   res.status(200).json({ ok: true });
 });
 
-documentsRouter.get("/documents/:id/progress", (req, res) => {
+documentsRouter.get(
+  "/documents/:id/progress",
+  requireAuth,
+  (req: AuthenticatedRequest, res) => {
   const idParse = z.string().uuid().safeParse(req.params.id);
   if (!idParse.success) {
     res.status(400).json({ error: "Invalid document ID" });

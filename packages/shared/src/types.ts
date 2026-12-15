@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type {
+  AuthUserSchema,
   CreateRoomInputSchema,
   DifficultySchema,
   DocumentProgressEventSchema,
@@ -15,10 +16,12 @@ import type {
   HealthResponseSchema,
   IngestStageSchema,
   JoinRoomInputSchema,
+  LoginInputSchema,
   QuestionOptionsSchema,
   QuestionPublicSchema,
   QuestionRevealSchema,
   QuizSetSchema,
+  SignupInputSchema,
   SubmitAnswerInputSchema,
   UpdateQuestionInputSchema,
   UserSchema,
@@ -50,3 +53,6 @@ export type GeneratedQuestionCandidate = z.infer<
   typeof GeneratedQuestionCandidateSchema
 >;
 export type UpdateQuestionInput = z.infer<typeof UpdateQuestionInputSchema>;
+export type SignupInput = z.infer<typeof SignupInputSchema>;
+export type LoginInput = z.infer<typeof LoginInputSchema>;
+export type AuthUser = z.infer<typeof AuthUserSchema>;

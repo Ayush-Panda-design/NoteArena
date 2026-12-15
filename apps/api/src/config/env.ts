@@ -4,6 +4,9 @@ import { z } from "zod";
 config({ path: "../../.env" });
 
 const EnvSchema = z.object({
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .default("development"),
   DATABASE_URL: z
     .string()
     .min(1)
@@ -15,6 +18,13 @@ const EnvSchema = z.object({
   INGEST_URL: z.string().url().default("http://localhost:8000"),
   INGEST_CALLBACK_SECRET: z.string().default("local-ingest-secret"),
   MAX_UPLOAD_MB: z.coerce.number().int().positive().default(20),
+
+  JWT_SECRET: z
+    .string()
+    .min(16)
+    .default("local-dev-jwt-secret-change-in-production"),
+  GOOGLE_CLIENT_ID: z.string().default(""),
+  GOOGLE_CLIENT_SECRET: z.string().default(""),
 
   GEMINI_API_KEY: z.string().default(""),
   GEMINI_GENERATION_MODEL: z.string().min(1).default("gemini-2.5-flash"),
@@ -29,6 +39,8 @@ const EnvSchema = z.object({
     .int()
     .positive()
     .default(60),
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+  AUTH_RATE_LIMIT_WINDOW_SEC: z.coerce.number().int().positive().default(60),
 });
 
 export const env = EnvSchema.parse(process.env);

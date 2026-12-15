@@ -105,3 +105,30 @@ Live multiplayer quiz platform that generates MCQs from your own study material 
 - [ ] Call `quiz.generate` with 10 questions on the ingested document; verify `quiz.getById` returns 10 questions whose `sourceQuote` appears in the cited `sourcePage`.
 - [ ] Edit and delete a question via `quiz.updateQuestion` and `quiz.deleteQuestion`.
 - [ ] Trigger `quiz.generate` more than `GENERATION_RATE_LIMIT_MAX` times within 60s and verify Redis returns `TOO_MANY_REQUESTS`.
+
+---
+
+## Phase 4: Authentication
+
+### Features Implemented
+
+- **Auth API (`/api/auth/*`)**:
+  - `POST /api/auth/signup` & `POST /api/auth/login` with `bcryptjs` password hashing, `jsonwebtoken` signed tokens stored in `httpOnly` `notearena_token` cookies (`secure` in production), and Redis IP rate limiting.
+  - `POST /api/auth/logout` & `GET /api/auth/me`.
+  - `GET /api/auth/google` & `GET /api/auth/google/callback` for Google OAuth2 with CSRF `state` cookie verification.
+- **Route & Socket Protection**:
+  - Express `requireAuth` middleware protects `POST /api/documents/upload` and `GET /api/documents/:id/progress`.
+  - tRPC `protectedProcedure` enforces authenticated sessions on `documents.*` and `quiz.*` endpoints.
+  - Socket.io handshake authentication accepts JWT-authenticated users (`isGuest: false`) or guest players with a `nickname` (`isGuest: true`), and blocks guests from host-only events.
+- **Web Auth UI (`apps/web`)**:
+  - `/login`, `/signup`, `/dashboard`, and server-side `getServerUser` / `requireServerAuth` helpers.
+
+### Manual Test Checklist (Phase 4)
+
+- [ ] `pnpm db:migrate` applies the `users.password_hash` and `users.google_id` migration cleanly.
+- [ ] `pnpm --filter @notearena/api test` passes all auth and quiz-logic unit tests.
+- [ ] Visiting `http://localhost:3000/dashboard` while logged out redirects to `/login`.
+- [ ] Signing up on `/signup` sets an `httpOnly` `notearena_token` cookie and redirects to `/dashboard`.
+- [ ] Unauthenticated `POST /api/documents/upload` and `quiz.generate` requests return `401` / `UNAUTHORIZED`.
+- [ ] Socket.io connection with `{ auth: { nickname: "Guest1" } }` succeeds as guest; connection with neither JWT nor nickname is rejected.
+- [ ] Exceeding `AUTH_RATE_LIMIT_MAX` requests to `/api/auth/login` returns HTTP `429`.
