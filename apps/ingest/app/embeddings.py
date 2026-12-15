@@ -45,7 +45,13 @@ class RotatingGeminiEmbedder:
             idx = (start + offset) % len(self._api_keys)
             key = self._api_keys[idx]
             try:
-                result = self._get_client(key).embed_documents(texts)
+                client = self._get_client(key)
+                if self._model == "gemini-embedding-001":
+                    result = client.embed_documents(
+                        texts, output_dimensionality=settings.embedding_dimensions
+                    )
+                else:
+                    result = client.embed_documents(texts)
                 self._index = idx
                 return result
             except Exception as exc:  # noqa: BLE001

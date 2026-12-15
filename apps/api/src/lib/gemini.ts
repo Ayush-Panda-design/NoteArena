@@ -74,6 +74,7 @@ export async function embedText(text: string): Promise<number[]> {
     const res = await ai.models.embedContent({
       model: env.GEMINI_EMBEDDING_MODEL,
       contents: text,
+      config: { outputDimensionality: 768 },
     });
     const values = res.embeddings?.[0]?.values;
     if (!values || values.length === 0) {
