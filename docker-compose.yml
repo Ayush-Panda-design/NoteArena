@@ -1,0 +1,36 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: notearena-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-notearena}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-notearena}
+      POSTGRES_DB: ${POSTGRES_DB:-notearena}
+    ports:
+      - "5432:5432"
+    volumes:
+      - notearena_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-notearena} -d ${POSTGRES_DB:-notearena}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: notearena-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - notearena_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  notearena_pgdata:
+  notearena_redisdata:

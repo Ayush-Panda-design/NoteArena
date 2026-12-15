@@ -1,0 +1,134 @@
+import { z } from "zod";
+
+export const DocumentStatusSchema = z.enum([
+  "pending",
+  "processing",
+  "ready",
+  "failed",
+]);
+
+export const DifficultySchema = z.enum(["easy", "medium", "hard"]);
+
+export const GameStatusSchema = z.enum(["lobby", "live", "finished"]);
+
+export const RoomCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9]{6}$/, "Room code must be 6 alphanumeric characters");
+
+export const QuestionOptionsSchema = z.tuple([
+  z.string().min(1),
+  z.string().min(1),
+  z.string().min(1),
+  z.string().min(1),
+]);
+
+export const GameSettingsSchema = z.object({
+  questionTimeSec: z.number().int().min(5).max(120).default(20),
+  countdownSec: z.number().int().min(3).max(15).default(5),
+  maxPlayers: z.number().int().min(2).max(100).default(30),
+});
+
+export const UserSchema = z.object({
+  id: z.string().uuid(),
+  email: z.string().email(),
+  name: z.string().min(1).max(120),
+  avatar: z.string().url().nullable(),
+  createdAt: z.coerce.date(),
+});
+
+export const DocumentSchema = z.object({
+  id: z.string().uuid(),
+  ownerId: z.string().uuid(),
+  filename: z.string().min(1).max(255),
+  mimeType: z.string().min(1).max(128),
+  status: DocumentStatusSchema,
+  pageCount: z.number().int().nonnegative(),
+  createdAt: z.coerce.date(),
+});
+
+export const QuizSetSchema = z.object({
+  id: z.string().uuid(),
+  ownerId: z.string().uuid(),
+  title: z.string().min(1).max(200),
+  documentIds: z.array(z.string().uuid()),
+  difficulty: DifficultySchema,
+  createdAt: z.coerce.date(),
+});
+
+/**
+ * Client-safe question payload sent during active play.
+ * Never includes `correctIndex`, `explanation`, or source citation before reveal.
+ */
+export const QuestionPublicSchema = z.object({
+  id: z.string().uuid(),
+  quizSetId: z.string().uuid(),
+  text: z.string().min(1),
+  options: QuestionOptionsSchema,
+  difficulty: DifficultySchema,
+});
+
+/**
+ * Full question payload sent only on reveal and post-game review.
+ */
+export const QuestionRevealSchema = QuestionPublicSchema.extend({
+  correctIndex: z.number().int().min(0).max(3),
+  explanation: z.string().min(1),
+  sourceDocumentId: z.string().uuid(),
+  sourcePage: z.number().int().positive(),
+  sourceQuote: z.string().min(1),
+});
+
+export const GameSchema = z.object({
+  id: z.string().uuid(),
+  quizSetId: z.string().uuid(),
+  hostId: z.string().uuid(),
+  roomCode: RoomCodeSchema,
+  status: GameStatusSchema,
+  settings: GameSettingsSchema,
+  startedAt: z.coerce.date().nullable(),
+  endedAt: z.coerce.date().nullable(),
+});
+
+export const GamePlayerSchema = z.object({
+  id: z.string().uuid(),
+  gameId: z.string().uuid(),
+  userId: z.string().uuid().nullable(),
+  nickname: z.string().min(1).max(32),
+  finalScore: z.number().int().nonnegative(),
+  finalRank: z.number().int().positive().nullable(),
+});
+
+export const GameAnswerSchema = z.object({
+  id: z.string().uuid(),
+  gameId: z.string().uuid(),
+  playerId: z.string().uuid(),
+  questionId: z.string().uuid(),
+  chosenIndex: z.number().int().min(0).max(3),
+  isCorrect: z.boolean(),
+  responseMs: z.number().int().nonnegative(),
+  pointsAwarded: z.number().int().nonnegative(),
+});
+
+export const CreateRoomInputSchema = z.object({
+  quizSetId: z.string().uuid(),
+  settings: GameSettingsSchema.optional(),
+});
+
+export const JoinRoomInputSchema = z.object({
+  roomCode: RoomCodeSchema,
+  nickname: z.string().trim().min(1).max(32),
+});
+
+export const SubmitAnswerInputSchema = z.object({
+  gameId: z.string().uuid(),
+  questionId: z.string().uuid(),
+  chosenIndex: z.number().int().min(0).max(3),
+});
+
+export const HealthResponseSchema = z.object({
+  status: z.literal("ok"),
+  service: z.string().min(1),
+  timestamp: z.string().datetime(),
+});
