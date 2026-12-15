@@ -38,13 +38,25 @@ export function AuthForm({ mode }: AuthFormProps) {
 
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as {
-          error?: string;
+          error?: unknown;
         };
-        setError(
-          typeof body.error === "string"
-            ? body.error
-            : "Authentication failed. Please check your details.",
-        );
+        if (typeof body.error === "string") {
+          setError(body.error);
+        } else if (
+          body.error &&
+          typeof body.error === "object" &&
+          "fieldErrors" in body.error
+        ) {
+          const fieldErrors = (
+            body.error as { fieldErrors?: Record<string, string[] | undefined> }
+          ).fieldErrors;
+          const firstMsg = fieldErrors
+            ? Object.values(fieldErrors).flat().find(Boolean)
+            : undefined;
+          setError(firstMsg ?? `Validation failed (HTTP ${res.status}).`);
+        } else {
+          setError(`Authentication failed (HTTP ${res.status}).`);
+        }
         return;
       }
 

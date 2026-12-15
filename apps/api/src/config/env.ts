@@ -3,6 +3,10 @@ import { z } from "zod";
 
 config({ path: "../../.env" });
 
+const vercelOrigin = process.env.VERCEL_URL
+  ? `https://${process.env.VERCEL_URL}`
+  : undefined;
+
 const EnvSchema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])
@@ -13,8 +17,14 @@ const EnvSchema = z.object({
     .default("postgresql://notearena:notearena@localhost:5432/notearena"),
   REDIS_URL: z.string().min(1).default("redis://localhost:6379"),
   API_PORT: z.coerce.number().int().positive().default(4000),
-  API_PUBLIC_URL: z.string().url().default("http://localhost:4000"),
-  WEB_ORIGIN: z.string().url().default("http://localhost:3000"),
+  API_PUBLIC_URL: z
+    .string()
+    .url()
+    .default(vercelOrigin ?? "http://localhost:4000"),
+  WEB_ORIGIN: z
+    .string()
+    .url()
+    .default(vercelOrigin ?? "http://localhost:3000"),
   INGEST_URL: z.string().url().default("http://localhost:8000"),
   INGEST_CALLBACK_SECRET: z.string().default("local-ingest-secret"),
   MAX_UPLOAD_MB: z.coerce.number().int().positive().default(20),
