@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "buildCommand": "cd ../.. && pnpm --filter @notearena/shared build && pnpm --filter @notearena/web build",
+  "installCommand": "cd ../.. && pnpm install --frozen-lockfile"
+}

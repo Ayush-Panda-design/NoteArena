@@ -29,7 +29,7 @@ class UnsupportedFileTypeError(ValueError):
     """Raised when an uploaded file has an unsupported extension or MIME type."""
 
 
-def detect_format(filename: str) -> SupportedFormat:
+def detect_format(filename: str, file_bytes: bytes | None = None) -> SupportedFormat:
     ext = Path(filename).suffix.lower()
     fmt = _EXTENSION_MAP.get(ext)
     if fmt is None:
@@ -37,6 +37,17 @@ def detect_format(filename: str) -> SupportedFormat:
         raise UnsupportedFileTypeError(
             f"Unsupported file type '{ext or 'unknown'}'. Supported types: {supported}"
         )
+    if file_bytes is not None:
+        if fmt == "pdf" and not file_bytes.startswith(b"%PDF-"):
+            raise UnsupportedFileTypeError("File content does not match PDF signature")
+        if fmt in ("docx", "xlsx") and not file_bytes.startswith(b"PK\x03\x04"):
+            raise UnsupportedFileTypeError(
+                f"File content does not match {fmt.upper()} signature"
+            )
+        if fmt in ("txt", "csv") and b"\x00" in file_bytes[:4096]:
+            raise UnsupportedFileTypeError(
+                "Binary content is not allowed in text/CSV uploads"
+            )
     return fmt
 
 

@@ -6,8 +6,12 @@ let redisClient: Redis | null = null;
 export function getRedis(): Redis {
   if (!redisClient) {
     redisClient = new Redis(env.REDIS_URL, {
-      maxRetriesPerRequest: 2,
+      maxRetriesPerRequest: 1,
+      enableOfflineQueue: false,
       lazyConnect: true,
+    });
+    redisClient.on("error", () => {
+      // Errors are handled gracefully by callers; avoid unhandled EventEmitter crashes
     });
   }
   return redisClient;

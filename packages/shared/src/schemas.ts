@@ -192,11 +192,23 @@ export const AuthUserSchema = z.object({
   avatar: z.string().nullable(),
 });
 
+export function sanitizeNickname(raw: string): string {
+  return raw
+    .replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200D\uFEFF]/g, "")
+    .replace(/[<>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export const GuestNicknameSchema = z
   .string()
-  .trim()
-  .min(1, "Nickname is required")
-  .max(32, "Nickname must be 32 characters or less");
+  .transform(sanitizeNickname)
+  .pipe(
+    z
+      .string()
+      .min(1, "Nickname is required")
+      .max(32, "Nickname must be 32 characters or less"),
+  );
 
 export const GamePhaseSchema = z.enum([
   "lobby",

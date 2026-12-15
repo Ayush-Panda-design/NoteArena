@@ -48,11 +48,6 @@ async def ingest_document(
 ) -> IngestResponse:
     filename = file.filename or "upload"
 
-    try:
-        fmt = detect_format(filename)
-    except UnsupportedFileTypeError as exc:
-        raise HTTPException(status_code=415, detail=str(exc)) from exc
-
     file_bytes = await file.read()
     max_bytes = settings.max_upload_mb * 1024 * 1024
     if len(file_bytes) > max_bytes:
@@ -60,6 +55,11 @@ async def ingest_document(
             status_code=413,
             detail=f"File exceeds maximum allowed size of {settings.max_upload_mb} MB",
         )
+
+    try:
+        fmt = detect_format(filename, file_bytes)
+    except UnsupportedFileTypeError as exc:
+        raise HTTPException(status_code=415, detail=str(exc)) from exc
 
     try:
         await report_progress(

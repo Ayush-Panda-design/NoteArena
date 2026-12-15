@@ -24,6 +24,7 @@ import {
   quizSets,
 } from "../db/schema.js";
 import type { SocketAuthResult } from "../lib/auth.js";
+import { checkRateLimit, getRedis } from "../lib/redis.js";
 import { calculateQuestionScore, generateRoomCode } from "./scoring.js";
 import type {
   PlayerAnswerRecord,
@@ -287,6 +288,23 @@ export class GameEngine {
     socket.on(
       SOCKET_EVENTS.ROOM_JOIN,
       async (raw: { roomCode?: string; nickname?: string }) => {
+        try {
+          const ip = socket.handshake.address || socket.id;
+          const rl = await checkRateLimit(
+            getRedis(),
+            `ratelimit:join:${ip}`,
+            20,
+            60,
+          );
+          if (!rl.allowed) {
+            socket.emit(SOCKET_EVENTS.ERROR, {
+              message: "Too many join attempts. Please wait a moment.",
+            });
+            return;
+          }
+        } catch {
+          // Fail open if Redis is unavailable
+        }
         await this.handleJoin(socket, auth, raw);
       },
     );
@@ -300,6 +318,22 @@ export class GameEngine {
     });
 
     socket.on(SOCKET_EVENTS.ANSWER_SUBMIT, async (raw: unknown) => {
+      try {
+        const rl = await checkRateLimit(
+          getRedis(),
+          `ratelimit:answer:${socket.id}`,
+          10,
+          10,
+        );
+        if (!rl.allowed) {
+          socket.emit(SOCKET_EVENTS.ERROR, {
+            message: "Answer rate limit exceeded.",
+          });
+          return;
+        }
+      } catch {
+        // Fail open if Redis is unavailable
+      }
       await this.handleAnswerSubmit(socket, raw);
     });
 

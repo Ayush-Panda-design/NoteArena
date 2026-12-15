@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
-import { basename, extname, join } from "node:path";
+import { basename, join } from "node:path";
 import { type DocumentProgressEvent } from "@notearena/shared";
 import { eq } from "drizzle-orm";
 import { Router } from "express";
@@ -11,9 +11,9 @@ import { db } from "../db/index.js";
 import { documents } from "../db/schema.js";
 import { inngest } from "../inngest/client.js";
 import { type AuthenticatedRequest, requireAuth } from "../lib/auth.js";
+import { sniffUploadedFile } from "../lib/file-sniff.js";
 import { progressHub } from "../lib/progress.js";
-
-const ALLOWED_EXTENSIONS = new Set([".pdf", ".docx", ".txt", ".csv", ".xlsx"]);
+import { checkRateLimit, getRedis } from "../lib/redis.js";
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -44,16 +44,30 @@ documentsRouter.post(
       return;
     }
 
-    const safeName = basename(file.originalname || "upload");
-    const ext = extname(safeName).toLowerCase();
-    if (!ALLOWED_EXTENSIONS.has(ext)) {
-      res.status(415).json({
-        error: `Unsupported file type '${ext || "unknown"}'. Allowed: PDF, DOCX, TXT, CSV, XLSX.`,
-      });
-      return;
+    const ownerId = req.authUser!.id;
+    try {
+      const limitResult = await checkRateLimit(
+        getRedis(),
+        `ratelimit:upload:${ownerId}`,
+        10,
+        60,
+      );
+      if (!limitResult.allowed) {
+        res.status(429).json({
+          error: "Upload rate limit exceeded. Please wait a minute.",
+        });
+        return;
+      }
+    } catch {
+      // Fail open if Redis is unavailable
     }
 
-    const ownerId = req.authUser!.id;
+    const safeName = basename(file.originalname || "upload");
+    const sniffed = sniffUploadedFile(file.buffer, safeName);
+    if (!sniffed.ok) {
+      res.status(415).json({ error: sniffed.reason });
+      return;
+    }
     const documentId = randomUUID();
     const uploadDir = join(process.cwd(), "uploads", documentId);
     const filePath = join(uploadDir, safeName);
