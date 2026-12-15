@@ -1,0 +1,19 @@
+{
+  "name": "notearena",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.3.4",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "db:generate": "pnpm --filter @notearena/api db:generate",
+    "db:migrate": "pnpm --filter @notearena/api db:migrate",
+    "db:seed": "pnpm --filter @notearena/api db:seed"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.0",
+    "typescript": "^5.8.2"
+  }
+}
