@@ -35,9 +35,22 @@ process.on("uncaughtException", (error) => {
 
 const app = express();
 
+const allowedOriginBase = env.WEB_ORIGIN.replace(/\/+$/, "");
+
 app.use(
   cors({
-    origin: env.WEB_ORIGIN,
+    origin: (origin, callback) => {
+      if (
+        !origin ||
+        origin === allowedOriginBase ||
+        origin.endsWith(".vercel.app") ||
+        origin.startsWith("http://localhost:")
+      ) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error(`CORS blocked origin: ${origin}`));
+    },
     credentials: true,
   }),
 );
